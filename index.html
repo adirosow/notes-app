@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRM Kanban</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── CSS variables (light) ── */
+:root {
+  --bg:         #e8eaf0;
+  --hdr:        #1e293b;
+  --hdr-sub:    #475569;
+  --board:      #ffffff;
+  --board-border: #f1f5f9;
+  --col:        #f8fafc;
+  --card:       #ffffff;
+  --card-border: #f1f5f9;
+  --card-hover-border: #e2e8f0;
+  --text:       #1e293b;
+  --text-strong: #0f172a;
+  --text-muted:  #94a3b8;
+  --text-faint:  #cbd5e1;
+  --input-bg:   #f8fafc;
+  --input-border: #e2e8f0;
+  --input-focus-bg: #ffffff;
+  --name-hover-bg: #f8fafc;
+  --name-hover-border: #e2e8f0;
+  --btn-no-hover: #f1f5f9;
+  --modal-bg:   #ffffff;
+  --modal-cancel-hover: #f8fafc;
+  --toggle-bg:  rgba(255,255,255,0.1);
+  --toggle-hover: rgba(255,255,255,0.2);
+  --toggle-icon: '🌙';
+}
+
+/* ── CSS variables (dark) ── */
+html.dark {
+  --bg:         #0f1117;
+  --hdr:        #090c10;
+  --hdr-sub:    #3d4f6b;
+  --board:      #1a1f2e;
+  --board-border: #252d3d;
+  --col:        #141824;
+  --card:       #1e2535;
+  --card-border: #252d3d;
+  --card-hover-border: #334155;
+  --text:       #e2e8f0;
+  --text-strong: #f1f5f9;
+  --text-muted:  #64748b;
+  --text-faint:  #334155;
+  --input-bg:   #141824;
+  --input-border: #252d3d;
+  --input-focus-bg: #1a1f2e;
+  --name-hover-bg: #141824;
+  --name-hover-border: #334155;
+  --btn-no-hover: #1a1f2e;
+  --modal-bg:   #1a1f2e;
+  --modal-cancel-hover: #141824;
+  --toggle-bg:  rgba(255,255,255,0.06);
+  --toggle-hover: rgba(255,255,255,0.12);
+  --toggle-icon: '☀️';
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text);
+  transition: background 0.2s, color 0.2s;
+}
+
+/* ── Header ── */
+.app-header {
+  height: 50px;
+  background: var(--hdr);
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.app-logo { font-size: 15px; font-weight: 800; color: white; letter-spacing: -0.3px; }
+.app-logo span { color: #818cf8; }
+.app-sub { font-size: 12px; color: var(--hdr-sub); }
+
+/* Dark mode toggle */
+.dark-toggle {
+  margin-left: auto;
+  background: var(--toggle-bg);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 7px;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+.dark-toggle:hover { background: var(--toggle-hover); color: #e2e8f0; }
+.dark-toggle .icon { font-size: 13px; }
+.dark-toggle .lbl { font-size: 11px; font-weight: 600; letter-spacing: 0.2px; }
+
+/* ── 2×2 Grid ── */
+.boards-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 10px;
+  padding: 10px;
+  min-height: 0;
+}
+
+/* ── Board ── */
+.board {
+  background: var(--board);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  min-height: 0;
+  transition: background 0.2s;
+}
+.board-header {
+  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--board-border);
+}
+.board-dot {
+  width: 11px; height: 11px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.client-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-strong);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  outline: none;
+  padding: 2px 5px;
+  cursor: text;
+  min-width: 60px;
+  max-width: 180px;
+}
+.client-name:hover { border-color: var(--name-hover-border); background: var(--name-hover-bg); }
+.client-name:focus { border-color: #818cf8; background: var(--input-focus-bg); }
+.board-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ── Columns wrapper ── */
+.cols-wrap {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  padding: 7px;
+  overflow-x: auto;
+  min-height: 0;
+}
+
+/* ── Column ── */
+.col {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  background: var(--col);
+  border-radius: 8px;
+  min-height: 0;
+  transition: background 0.2s;
+}
+.col-head {
+  padding: 7px 8px 5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.col-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  flex: 1;
+}
+.col-cnt {
+  font-size: 10px;
+  color: var(--text-faint);
+  font-weight: 600;
+  min-width: 14px;
+}
+.col-add {
+  width: 20px; height: 20px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: 17px;
+  line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0;
+  transition: background 0.1s, color 0.1s;
+}
+.col-add:hover { background: var(--input-border); color: var(--text); }
+
+/* ── Cards list ── */
+.cards {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 5px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cards.drag-over { background: rgba(129,140,248,0.1); border-radius: 6px; }
+
+/* ── Card ── */
+.card {
+  background: var(--card);
+  border-radius: 7px;
+  padding: 7px 26px 6px 7px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+  border: 1px solid var(--card-border);
+  cursor: pointer;
+  position: relative;
+  transition: box-shadow 0.12s, border-color 0.12s, background 0.2s;
+  user-select: none;
+}
+.card:hover { box-shadow: 0 3px 10px rgba(0,0,0,0.15); border-color: var(--card-hover-border); }
+.card.is-dragging { opacity: 0.4; }
+.card.drop-before { border-top: 2px solid #6366f1; }
+.card.drop-after  { border-bottom: 2px solid #6366f1; }
+.card-stripe {
+  position: absolute;
+  left: 0; top: 5px; bottom: 5px;
+  width: 3px;
+  border-radius: 2px;
+}
+.card-inner { padding-left: 8px; }
+.card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+  word-break: break-word;
+}
+.card-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+  margin-top: 3px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-meta { display: flex; align-items: center; margin-top: 5px; gap: 5px; }
+.pill {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.p-high   { background: #fee2e2; color: #b91c1c; }
+.p-medium { background: #fef9c3; color: #a16207; }
+.p-low    { background: #dcfce7; color: #15803d; }
+html.dark .p-high   { background: #3b1111; color: #fca5a5; }
+html.dark .p-medium { background: #2d2206; color: #fcd34d; }
+html.dark .p-low    { background: #0d2916; color: #6ee7b7; }
+.card-del {
+  position: absolute;
+  top: 5px; right: 7px;
+  background: none; border: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: 15px;
+  padding: 0; line-height: 1;
+  opacity: 0;
+  transition: opacity 0.1s, color 0.1s;
+}
+.card:hover .card-del { opacity: 1; }
+.card-del:hover { color: #ef4444; }
+
+/* ── Notes indicator on card ── */
+.card-has-notes {
+  font-size: 10px;
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ── Task modal (add & edit) ── */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: none;
+  align-items: center; justify-content: center;
+  z-index: 999;
+  backdrop-filter: blur(2px);
+}
+.modal-bg.open { display: flex; }
+.modal {
+  background: var(--modal-bg);
+  border-radius: 14px;
+  padding: 28px;
+  width: min(560px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+  transition: background 0.2s;
+}
+.modal-header {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 20px;
+}
+.modal-header h3 { font-size: 15px; font-weight: 700; color: var(--text-strong); flex: 1; }
+.modal-client-badge {
+  font-size: 10px; font-weight: 700;
+  padding: 3px 8px; border-radius: 20px;
+  background: var(--col); color: var(--text-muted);
+  letter-spacing: 0.3px;
+}
+.modal-row { display: flex; gap: 12px; }
+.modal-row .modal-field { flex: 1; }
+.modal-field { margin-bottom: 14px; }
+.modal label {
+  display: block;
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-muted); margin-bottom: 5px;
+}
+.modal input, .modal select {
+  display: block; width: 100%;
+  border: 1px solid var(--input-border); border-radius: 7px;
+  padding: 8px 10px; font-size: 13px; font-family: inherit;
+  color: var(--text); background: var(--input-bg); outline: none;
+}
+.modal input:focus, .modal select:focus { border-color: #6366f1; background: var(--input-focus-bg); }
+.modal textarea {
+  display: block; width: 100%;
+  border: 1px solid var(--input-border); border-radius: 7px;
+  padding: 8px 10px; font-size: 13px; font-family: inherit;
+  color: var(--text); background: var(--input-bg); outline: none;
+  resize: vertical;
+}
+.modal textarea:focus { border-color: #6366f1; background: var(--input-focus-bg); }
+.m-desc  { height: 70px; }
+.m-notes { height: 140px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.m-save {
+  background: #6366f1; color: white;
+  border: none; border-radius: 7px;
+  padding: 9px 22px; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.m-save:hover { background: #4f46e5; }
+.m-cancel {
+  background: none; border: 1px solid var(--input-border);
+  border-radius: 7px; padding: 9px 16px;
+  font-size: 13px; color: var(--text-muted); cursor: pointer;
+}
+.m-cancel:hover { background: var(--modal-cancel-hover); }
+
+/* ── Electron window chrome ── */
+html.electron .app-header {
+  -webkit-app-region: drag;       /* drag window by the header */
+  padding-left: 80px;             /* clear the traffic lights */
+}
+html.electron .app-header * {
+  -webkit-app-region: no-drag;    /* buttons/inputs still clickable */
+}
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--text-faint); border-radius: 10px; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-logo">CRM<span>Board</span></div>
+  <div class="app-sub">All clients · All tasks</div>
+  <button class="dark-toggle" id="theme-toggle" onclick="toggleDark()">
+    <span class="icon" id="theme-icon">🌙</span>
+    <span class="lbl" id="theme-lbl">Dark</span>
+  </button>
+</header>
+
+<main class="boards-grid" id="grid"></main>
+
+<!-- Task Modal (add & edit) -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="m-heading">Edit Task</h3>
+      <span class="modal-client-badge" id="m-client-badge"></span>
+    </div>
+
+    <div class="modal-field">
+      <label>Title</label>
+      <input id="m-title" type="text" maxlength="120" placeholder="Task title">
+    </div>
+
+    <div class="modal-field">
+      <label>Description</label>
+      <textarea id="m-desc" class="m-desc" placeholder="Short summary..."></textarea>
+    </div>
+
+    <div class="modal-field">
+      <label>Notes</label>
+      <textarea id="m-notes" class="m-notes" placeholder="Detailed notes, links, follow-ups, anything..."></textarea>
+    </div>
+
+    <div class="modal-row">
+      <div class="modal-field">
+        <label>Status</label>
+        <select id="m-status">
+          <option value="backlog">Backlog</option>
+          <option value="inprogress">In Progress</option>
+          <option value="review">Review</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <label>Priority</label>
+        <select id="m-priority">
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="m-cancel" onclick="closeModal()">Cancel</button>
+      <button class="m-save" id="m-save-btn" onclick="saveModal()">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLS = [
+  { id: 'backlog',    label: 'Backlog' },
+  { id: 'inprogress', label: 'In Progress' },
+  { id: 'review',     label: 'Review' },
+  { id: 'done',       label: 'Done' },
+];
+
+const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444'];
+
+function freshState() {
+  return {
+    clients: [
+      { id: 'c1', name: 'Client 1', color: COLORS[0] },
+      { id: 'c2', name: 'Client 2', color: COLORS[1] },
+      { id: 'c3', name: 'Client 3', color: COLORS[2] },
+      { id: 'c4', name: 'Client 4', color: COLORS[3] },
+    ],
+    tasks: [],
+  };
+}
+
+let S = freshState();
+
+function persist() {
+  const json = JSON.stringify(S);
+  localStorage.setItem('crmb2', json); // always keep a local backup
+  fetch('/data', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: json,
+  }).catch(() => {}); // server save is best-effort
+}
+function uid() { return '_' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
+
+// ─── Drag state ───
+let drag = null; // { taskId, clientId, overCardId, overPosition }
+
+function clearDropIndicators() {
+  document.querySelectorAll('.drop-before, .drop-after').forEach(n => {
+    n.classList.remove('drop-before', 'drop-after');
+  });
+}
+
+// ─── Render ───
+function render() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  S.clients.forEach(c => grid.appendChild(makeBoard(c)));
+}
+
+function makeBoard(client) {
+  const tasks = S.tasks.filter(t => t.clientId === client.id);
+
+  const board = el('div', 'board');
+  board.dataset.clientId = client.id;
+
+  // Header
+  const hdr = el('div', 'board-header');
+  const dot = el('div', 'board-dot');
+  dot.style.background = client.color;
+
+  const nameInp = el('input', 'client-name');
+  nameInp.type = 'text';
+  nameInp.value = client.name;
+  nameInp.maxLength = 30;
+  nameInp.addEventListener('change', e => {
+    client.name = e.target.value.trim() || client.name;
+    e.target.value = client.name;
+    persist();
+  });
+  nameInp.addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+
+  const cnt = el('span', 'board-count');
+  cnt.textContent = tasks.length + ' task' + (tasks.length !== 1 ? 's' : '');
+
+  hdr.append(dot, nameInp, cnt);
+
+  // Columns
+  const wrap = el('div', 'cols-wrap');
+  COLS.forEach(col => wrap.appendChild(makeCol(client, col, tasks)));
+
+  board.append(hdr, wrap);
+  return board;
+}
+
+function makeCol(client, col, clientTasks) {
+  const colTasks = clientTasks.filter(t => t.status === col.id);
+  const column = el('div', 'col');
+
+  // Head
+  const head = el('div', 'col-head');
+  const lbl = el('span', 'col-label'); lbl.textContent = col.label;
+  const cnt = el('span', 'col-cnt'); cnt.textContent = colTasks.length || '';
+  const addBtn = el('button', 'col-add');
+  addBtn.innerHTML = '+'; addBtn.title = 'Add task';
+
+  head.append(lbl, cnt, addBtn);
+
+  // Cards
+  const cards = el('div', 'cards');
+
+  addBtn.addEventListener('click', () => openAddModal(client.id, col.id));
+
+  cards.addEventListener('dragover', e => {
+    if (!drag || drag.clientId !== client.id) return;
+    e.preventDefault();
+    clearDropIndicators();
+    drag.overCardId = null;
+    drag.overPosition = null;
+    cards.classList.add('drag-over');
+  });
+  cards.addEventListener('dragleave', e => {
+    if (!cards.contains(e.relatedTarget)) cards.classList.remove('drag-over');
+  });
+  cards.addEventListener('drop', e => {
+    e.preventDefault();
+    cards.classList.remove('drag-over');
+    clearDropIndicators();
+    if (!drag || drag.clientId !== client.id) return;
+    const task = S.tasks.find(t => t.id === drag.taskId);
+    if (!task) return;
+
+    if (drag.overCardId && drag.overCardId !== drag.taskId) {
+      // Reorder: splice task before/after the target card
+      task.status = col.id;
+      const fromIdx = S.tasks.findIndex(t => t.id === drag.taskId);
+      S.tasks.splice(fromIdx, 1);
+      let toIdx = S.tasks.findIndex(t => t.id === drag.overCardId);
+      if (drag.overPosition === 'after') toIdx++;
+      S.tasks.splice(toIdx, 0, task);
+    } else if (!drag.overCardId) {
+      // Drop onto empty space: move task to end of this column
+      task.status = col.id;
+      const fromIdx = S.tasks.findIndex(t => t.id === drag.taskId);
+      S.tasks.splice(fromIdx, 1);
+      S.tasks.push(task);
+    }
+    persist(); render();
+  });
+
+  colTasks.forEach(t => cards.appendChild(makeCard(t, client)));
+  column.append(head, cards);
+  return column;
+}
+
+function makeCard(task, client) {
+  const card = el('div', 'card');
+  card.draggable = true;
+  card.dataset.taskId = task.id;
+
+  card.addEventListener('dragstart', e => {
+    drag = { taskId: task.id, clientId: client.id };
+    card.classList.add('is-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  card.addEventListener('dragend', () => {
+    card.classList.remove('is-dragging');
+    drag = null;
+    document.querySelectorAll('.drag-over').forEach(n => n.classList.remove('drag-over'));
+    clearDropIndicators();
+  });
+  card.addEventListener('dragover', e => {
+    if (!drag || drag.clientId !== client.id) return;
+    e.preventDefault();
+    clearDropIndicators();
+    card.parentElement.classList.remove('drag-over');
+    const rect = card.getBoundingClientRect();
+    const pos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    card.classList.add(pos === 'before' ? 'drop-before' : 'drop-after');
+    drag.overCardId = task.id;
+    drag.overPosition = pos;
+  });
+  card.addEventListener('click', e => {
+    if (e.target.closest('.card-del')) return;
+    openModal(task);
+  });
+
+  const stripe = el('div', 'card-stripe');
+  stripe.style.background = client.color;
+
+  const inner = el('div', 'card-inner');
+  const title = el('div', 'card-title'); title.textContent = task.title;
+  inner.appendChild(title);
+
+  if (task.description) {
+    const desc = el('div', 'card-desc'); desc.textContent = task.description;
+    inner.appendChild(desc);
+  }
+
+  const meta = el('div', 'card-meta');
+  const pill = el('span', 'pill p-' + task.priority);
+  pill.textContent = task.priority;
+  meta.appendChild(pill);
+  if (task.notes) {
+    const notesBadge = el('span', 'card-has-notes');
+    notesBadge.title = 'Has notes';
+    notesBadge.textContent = '📝 notes';
+    meta.appendChild(notesBadge);
+  }
+  inner.appendChild(meta);
+
+  const del = el('button', 'card-del');
+  del.innerHTML = '&times;'; del.title = 'Delete task';
+  del.addEventListener('click', e => {
+    e.stopPropagation();
+    if (confirm('Delete "' + task.title + '"?')) {
+      S.tasks = S.tasks.filter(t => t.id !== task.id);
+      persist(); render();
+    }
+  });
+
+  card.append(stripe, inner, del);
+  return card;
+}
+
+// ─── Task modal (shared for add & edit) ───
+let modalMode = 'edit'; // 'add' | 'edit'
+let modalContext = null; // { clientId, status } when adding
+let editId = null;
+
+function openAddModal(clientId, status) {
+  modalMode = 'add';
+  modalContext = { clientId, status };
+  editId = null;
+  const client = S.clients.find(c => c.id === clientId);
+  document.getElementById('m-heading').textContent = 'New Task';
+  const badge = document.getElementById('m-client-badge');
+  badge.textContent = client.name;
+  badge.style.background = client.color + '22';
+  badge.style.color = client.color;
+  document.getElementById('m-title').value = '';
+  document.getElementById('m-desc').value = '';
+  document.getElementById('m-notes').value = '';
+  document.getElementById('m-status').value = status;
+  document.getElementById('m-priority').value = 'medium';
+  document.getElementById('m-save-btn').textContent = 'Add task';
+  document.getElementById('modal-bg').classList.add('open');
+  document.getElementById('m-title').focus();
+}
+
+function openModal(task) {
+  modalMode = 'edit';
+  editId = task.id;
+  const client = S.clients.find(c => c.id === task.clientId);
+  document.getElementById('m-heading').textContent = 'Edit Task';
+  const badge = document.getElementById('m-client-badge');
+  badge.textContent = client ? client.name : '';
+  badge.style.background = client ? client.color + '22' : '';
+  badge.style.color = client ? client.color : '';
+  document.getElementById('m-title').value = task.title;
+  document.getElementById('m-desc').value = task.description || '';
+  document.getElementById('m-notes').value = task.notes || '';
+  document.getElementById('m-status').value = task.status;
+  document.getElementById('m-priority').value = task.priority;
+  document.getElementById('m-save-btn').textContent = 'Save changes';
+  document.getElementById('modal-bg').classList.add('open');
+  document.getElementById('m-title').focus();
+}
+
+function closeModal() {
+  document.getElementById('modal-bg').classList.remove('open');
+  editId = null; modalContext = null;
+}
+
+function saveModal() {
+  const title = document.getElementById('m-title').value.trim();
+  if (!title) { document.getElementById('m-title').focus(); return; }
+  const desc  = document.getElementById('m-desc').value.trim();
+  const notes = document.getElementById('m-notes').value.trim();
+  const status   = document.getElementById('m-status').value;
+  const priority = document.getElementById('m-priority').value;
+
+  if (modalMode === 'add') {
+    S.tasks.push({
+      id: uid(), clientId: modalContext.clientId,
+      title, description: desc, notes, status, priority,
+      createdAt: Date.now(),
+    });
+  } else {
+    const task = S.tasks.find(t => t.id === editId);
+    if (!task) return;
+    task.title = title; task.description = desc; task.notes = notes;
+    task.status = status; task.priority = priority;
+  }
+  persist(); closeModal(); render();
+}
+
+document.getElementById('modal-bg').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-bg')) closeModal();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// ─── Dark mode ───
+function applyTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  document.getElementById('theme-icon').textContent = dark ? '☀️' : '🌙';
+  document.getElementById('theme-lbl').textContent  = dark ? 'Light' : 'Dark';
+}
+
+function toggleDark() {
+  const isDark = document.documentElement.classList.contains('dark');
+  localStorage.setItem('crmtheme', isDark ? 'light' : 'dark');
+  applyTheme(!isDark);
+}
+
+// Apply Electron-specific styles when running as desktop app
+if (navigator.userAgent.includes('Electron')) {
+  document.documentElement.classList.add('electron');
+}
+
+// Load saved theme preference
+applyTheme(localStorage.getItem('crmtheme') === 'dark');
+
+// ─── Helpers ───
+function el(tag, cls) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  return e;
+}
+
+// ─── Init: load data from server ───
+async function init() {
+  let serverData = null;
+  try {
+    const res = await fetch('/data');
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.clients) serverData = data;
+    }
+  } catch(_) {}
+
+  let localData = null;
+  try {
+    const v = localStorage.getItem('crmb2');
+    if (v) { const d = JSON.parse(v); if (d && d.clients) localData = d; }
+  } catch(_) {}
+
+  // Pick the source with more tasks; fall back through options
+  const serverCount = (serverData && serverData.tasks) ? serverData.tasks.length : -1;
+  const localCount  = (localData  && localData.tasks)  ? localData.tasks.length  : -1;
+  if (serverData || localData) {
+    S = (localCount > serverCount) ? localData : (serverData || localData);
+  }
+  render();
+}
+
+init();
+</script>
+</body>
+</html>

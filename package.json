@@ -1,0 +1,29 @@
+{
+  "name": "crm-board",
+  "version": "1.0.0",
+  "description": "CRM Kanban Board",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server.js",
+    "dist": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "com.notes.crm-board",
+    "productName": "Notes App",
+    "files": [
+      "main.js",
+      "index.html",
+      "data.json",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": "dmg"
+    }
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "electron-builder": "^26.8.1"
+  }
+}

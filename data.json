@@ -1,0 +1,1 @@
+{"clients":[{"id":"c1","name":"Client 1","color":"#6366f1"},{"id":"c2","name":"Client 2","color":"#10b981"},{"id":"c3","name":"Client 3","color":"#f59e0b"},{"id":"c4","name":"Client 4","color":"#ef4444"}],"tasks":[{"id":"_ts5mg2ht8cmmtj2dd5","clientId":"c1","title":"Task 1","description":"","notes":"","status":"backlog","priority":"medium","createdAt":1773686363945}]}
